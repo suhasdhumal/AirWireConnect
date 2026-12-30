@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         streaming = on
         stream.visibility = if (on) View.VISIBLE else View.GONE
         cardScroll.visibility = if (on) View.GONE else View.VISIBLE
-        setImmersive(on)
+        setFullScreenMode(on)
         if (!on) stream.clear()
         interceptBack(on)
     }
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun setImmersive(on: Boolean) {
+    private fun setFullScreenMode(on: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val c = window.insetsController ?: return
             if (on) {
