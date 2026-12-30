@@ -1,0 +1,9 @@
+AWC (AirWireConnect)
+Copyright 2026 Suhas Dhumal and the AWC contributors
+
+This product includes software developed by:
+- The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org): BouncyCastle for Java and
+  BouncyCastle for .NET, under the MIT license, used for J-PAKE pairing.
+
+"AWC" and "AirWireConnect" are names used by this project. They are not registered trademarks.
+The Apache License does not grant permission to use them (section 6).

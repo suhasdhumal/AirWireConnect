@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AWC</string>
+    <string name="brand_full">AirWireConnect™</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="options">More options</string>
+    <string name="status_idle">Tap Connect. AWC finds your laptop over USB or Wi-Fi.</string>
+    <string name="status_searching">Looking for your laptop…</string>
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_reconnecting">Connection dropped. Reconnecting…</string>
+    <string name="status_not_found">No laptop found. On the laptop, open AWC and click Connect. Both devices need the same Wi-Fi, or a USB cable.</string>
+    <string name="status_ended">Disconnected.</string>
+    <string name="pair_title">Pair with %1$s</string>
+    <string name="pair_message">Enter the 6-digit code shown in AWC on the laptop.</string>
+    <string name="pair_closed">On the laptop, open AWC and click Pair a new tablet, then enter the code it shows.</string>
+    <string name="pair_button">Pair</string>
+    <string name="cancel">Cancel</string>
+    <string name="menu_address">Connect to an address…</string>
+    <string name="menu_forget">Forget paired laptops</string>
+    <string name="menu_feedback">Send feedback</string>
+    <string name="menu_about">About AWC</string>
+    <string name="address_title">Laptop address</string>
+    <string name="address_hint">IP address, or 127.0.0.1 over USB</string>
+    <string name="choose_laptop">Choose your laptop</string>
+    <string name="forgot">Paired laptops removed. You\'ll enter a code next time.</string>
+    <string name="back_again">Press back again to disconnect</string>
+    <string name="about_text">AWC (AirWireConnect™) %1$s\nUses your tablet as an extra screen for your laptop.\nOpen source under the Apache License 2.0.\nhttps://github.com/suhasdhumal/AirWireConnect</string>
+</resources>

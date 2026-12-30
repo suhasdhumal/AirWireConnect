@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="awc_bg">#0A1430</color>
+    <color name="awc_accent">#22B8F0</color>
+    <color name="awc_text">#FFFFFF</color>
+    <color name="awc_muted">#AABEE6</color>
+    <color name="awc_error">#FF8A8A</color>
+</resources>
