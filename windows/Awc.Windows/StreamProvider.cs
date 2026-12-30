@@ -189,7 +189,7 @@ public static class AppPaths
 
     [DllImport("user32.dll")] private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
 
-    /// <summary>Real pixels on every monitor, even when the laptop and the AWC screen use different scaling.</summary>
+    /// <summary>Real pixels on every monitor, even when the computer and the AWC screen use different scaling.</summary>
     public static void UsePhysicalPixels()
     {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }

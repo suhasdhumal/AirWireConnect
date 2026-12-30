@@ -60,7 +60,7 @@ object Wire {
         val f = read(input) ?: throw EOFException("Connection closed")
         if (f.type == Msg.RESULT && Msg.RESULT !in types) {
             val m = KvMessage.parse(f.payload)
-            throw AwcException(m.str("error") ?: "ERROR", m.str("message") ?: "The laptop refused the connection.")
+            throw AwcException(m.str("error") ?: "ERROR", m.str("message") ?: "The computer refused the connection.")
         }
         if (f.type !in types) throw IOException("Unexpected message ${f.type}")
         return f
@@ -70,7 +70,7 @@ object Wire {
         ByteBuffer.allocate(9).put(action.toByte()).putFloat(x).putFloat(y).array()
 }
 
-/** Error reported by the laptop, or found by the tablet, with a code the UI can act on. */
+/** Error reported by the computer, or found by the tablet, with a code the UI can act on. */
 class AwcException(val code: String, message: String) : IOException(message)
 
 /**

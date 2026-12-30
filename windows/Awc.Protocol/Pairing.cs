@@ -9,8 +9,8 @@ namespace Awc.Protocol;
 
 /// <summary>
 /// One-time pairing with a short code, using J-PAKE (RFC 8236) so that the code is never sent and
-/// cannot be brute-forced offline from what an eavesdropper or a fake laptop sees. The shared key is
-/// then bound to the laptop's TLS certificate, which stops a relay in the middle.
+/// cannot be brute-forced offline from what an eavesdropper or a fake computer sees. The shared key is
+/// then bound to the computer's TLS certificate, which stops a relay in the middle.
 /// The tablet side (Kotlin, BouncyCastle for Java) mirrors this class.
 /// </summary>
 public sealed class PairingParty
@@ -77,7 +77,7 @@ public sealed class PairingParty
     /// <summary>Long-term secret for later connections. Derived on both sides, never sent.</summary>
     public static byte[] Token(byte[] key) => HMACSHA256.HashData(key, Encoding.ASCII.GetBytes("AWC2-TOKEN"));
 
-    /// <summary>Proof for a later connection: binds the token to this connection's nonce and laptop certificate.</summary>
+    /// <summary>Proof for a later connection: binds the token to this connection's nonce and computer certificate.</summary>
     public static byte[] AuthProof(byte[] token, byte[] serverNonce, byte[] hostFingerprint) =>
         HMACSHA256.HashData(token, Concat(Encoding.ASCII.GetBytes("AWC2-AUTH"), serverNonce, hostFingerprint));
 

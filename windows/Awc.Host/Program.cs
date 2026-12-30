@@ -1,4 +1,4 @@
-// awc-host: the AWC laptop side without the tray app, for scripts and troubleshooting.
+// awc-host: the AWC computer side without the tray app, for scripts and troubleshooting.
 // It uses the same identity and paired tablets as AWC.exe, so pair once in either.
 using System.Globalization;
 using System.Net;

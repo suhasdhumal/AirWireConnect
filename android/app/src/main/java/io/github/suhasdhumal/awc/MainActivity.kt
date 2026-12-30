@@ -42,8 +42,8 @@ import java.net.URLEncoder
 import kotlin.concurrent.thread
 
 /**
- * One screen: the AWC card with a single Connect button. Connect finds the laptop by itself
- * (USB first, then Wi-Fi), asks for the laptop's code only the first time, then hands the whole
+ * One screen: the AWC card with a single Connect button. Connect finds the computer by itself
+ * (USB first, then Wi-Fi), asks for the computer's code only the first time, then hands the whole
  * tablet to the stream. When the stream ends for any reason the picture is cleared and the card
  * comes back.
  */
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
     private var lastBack = 0L
     private var backCallback: Any? = null
 
-    /** Where to connect: an address and the laptop's name if discovery told us. */
+    /** Where to connect: an address and the computer's name if discovery told us. */
     private data class Target(val address: String, val port: Int, val name: String?)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,7 +167,7 @@ class MainActivity : Activity() {
 
     // ---------- Connect ----------
 
-    /** USB first (adb reverse makes the laptop reachable at 127.0.0.1), then Wi-Fi discovery. */
+    /** USB first (adb reverse makes the computer reachable at 127.0.0.1), then Wi-Fi discovery. */
     private fun findAndConnect() {
         retries = 0
         setStatus(getString(R.string.status_searching), working = true)
@@ -188,9 +188,9 @@ class MainActivity : Activity() {
             known != null -> connectTo(Target(known.address, known.port, known.name), code = null)
             found.size == 1 -> connectTo(Target(found[0].address, found[0].port, found[0].name), code = null)
             found.size > 1 -> {
-                setStatus(getString(R.string.choose_laptop), working = false)
+                setStatus(getString(R.string.choose_computer), working = false)
                 AlertDialog.Builder(this, R.style.Theme_AWC_Dialog)
-                    .setTitle(R.string.choose_laptop)
+                    .setTitle(R.string.choose_computer)
                     .setItems(found.map { "${it.name}  (${it.address})" }.toTypedArray()) { _, i ->
                         connectTo(Target(found[i].address, found[i].port, found[i].name), code = null)
                     }
@@ -204,7 +204,7 @@ class MainActivity : Activity() {
     private fun connectTo(target: Target, code: String?) {
         client?.stop()
         lastTarget = target
-        setStatus(getString(R.string.status_connecting, target.name ?: getString(R.string.your_laptop)), working = true)
+        setStatus(getString(R.string.status_connecting, target.name ?: getString(R.string.your_computer)), working = true)
         lateinit var c: AwcClient
         c = AwcClient(
             address = target.address,
@@ -248,7 +248,7 @@ class MainActivity : Activity() {
             setStatus(getString(R.string.status_ended), working = false)
             return
         }
-        val name = hostName ?: target.name ?: getString(R.string.your_laptop)
+        val name = hostName ?: target.name ?: getString(R.string.your_computer)
         when (e.code) {
             "NEEDS_CODE" -> askCode(target, name, closed = false)
             "PAIRING_CLOSED" -> askCode(target, name, closed = true)
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
                 askCode(target, name, closed = false)
             }
             "UNKNOWN_DEVICE", "BAD_PROOF" -> {
-                // The laptop forgot this tablet: drop our side too and pair again.
+                // The computer forgot this tablet: drop our side too and pair again.
                 fp?.let(paired::forget)
                 askCode(target, name, closed = false)
             }
@@ -275,8 +275,8 @@ class MainActivity : Activity() {
     }
 
     private fun friendly(e: AwcException): String = when (e.code) {
-        "TIMEOUT" -> "The laptop stopped answering. Check that AWC is still connected there, then tap Connect."
-        "NETWORK" -> "Couldn't reach the laptop. Check that AWC is switched on there, then tap Connect."
+        "TIMEOUT" -> "The computer stopped answering. Check that AWC is still connected there, then tap Connect."
+        "NETWORK" -> "Couldn't reach the computer. Check that AWC is switched on there, then tap Connect."
         else -> e.message ?: e.code
     }
 
@@ -393,7 +393,7 @@ class MainActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Tell the laptop, so it can turn its AWC screen to match the tablet.
+        // Tell the computer, so it can turn its AWC screen to match the tablet.
         client?.sendScreen(screenInfo())
     }
 

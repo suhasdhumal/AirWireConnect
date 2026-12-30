@@ -6,21 +6,21 @@ namespace Awc.Protocol;
 /// <summary>Message types of AWC protocol version 2. Every message travels inside TLS.</summary>
 public enum MessageType : byte
 {
-    Hello = 0x01,           // tablet -> laptop: who it is and whether it resumes or pairs
-    ServerHello = 0x02,     // laptop -> tablet: host id, name, nonce, whether pairing is open
-    Auth = 0x03,            // tablet -> laptop: proof that it holds the pairing token
+    Hello = 0x01,           // tablet -> computer: who it is and whether it resumes or pairs
+    ServerHello = 0x02,     // computer -> tablet: host id, name, nonce, whether pairing is open
+    Auth = 0x03,            // tablet -> computer: proof that it holds the pairing token
 
     PairRound1 = 0x10,      // J-PAKE round 1, both directions
     PairRound2 = 0x11,      // J-PAKE round 2, both directions
-    PairConfirm = 0x12,     // key confirmation bound to the laptop's certificate, both directions
+    PairConfirm = 0x12,     // key confirmation bound to the computer's certificate, both directions
 
-    Result = 0x20,          // laptop -> tablet: ok, or an error code
+    Result = 0x20,          // computer -> tablet: ok, or an error code
 
-    VideoConfig = 0x30,     // laptop -> tablet: width, height, codec
-    VideoFrame = 0x31,      // laptop -> tablet: one encoded frame
+    VideoConfig = 0x30,     // computer -> tablet: width, height, codec
+    VideoFrame = 0x31,      // computer -> tablet: one encoded frame
 
-    Pointer = 0x40,         // tablet -> laptop: down/move/up at normalized x, y
-    ClientScreen = 0x41,    // tablet -> laptop: tablet screen size and rotation changed
+    Pointer = 0x40,         // tablet -> computer: down/move/up at normalized x, y
+    ClientScreen = 0x41,    // tablet -> computer: tablet screen size and rotation changed
 
     Ping = 0x50,
     Pong = 0x51,

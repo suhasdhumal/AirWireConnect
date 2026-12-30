@@ -16,4 +16,4 @@ body:
     id: platform
     attributes:
       label: Devices
-      placeholder: "OPPO Pad Air with a Surface Pro 7"
+      placeholder: "Android 14 tablet with a Windows 11 PC"

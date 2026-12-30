@@ -12,7 +12,7 @@ public sealed class AwcServerOptions
     public IPAddress Bind { get; set; } = IPAddress.Any;
     public int Port { get; set; } = Wire.DefaultPort;
     public int DiscoveryPort { get; set; } = Wire.DiscoveryPort;
-    /// <summary>Answer tablets looking for a laptop on the local network.</summary>
+    /// <summary>Answer tablets looking for a computer on the local network.</summary>
     public bool Discovery { get; set; } = true;
     public string HostName { get; set; } = Environment.MachineName;
     public int MaxFps { get; set; } = 30;
@@ -45,7 +45,7 @@ public enum AwcEventKind { Listening, Stopped, Connected, Disconnected, Paired, 
 public sealed record AwcEvent(AwcEventKind Kind, string Message, string? DeviceName = null);
 
 /// <summary>
-/// The laptop side of AWC: a TLS listener that admits only paired tablets (or a new tablet that knows
+/// The computer side of AWC: a TLS listener that admits only paired tablets (or a new tablet that knows
 /// the current pairing code), streams the screen, and forwards touch. Nothing listens before Start().
 /// </summary>
 public sealed class AwcServer : IDisposable
@@ -269,7 +269,7 @@ public sealed class AwcServer : IDisposable
         var hello = KvMessage.Parse(Wire.Expect(ssl, MessageType.Hello).Payload);
         if (hello.IntOr("v", 0) != Wire.ProtocolVersion)
         {
-            Reply(ssl, false, "VERSION", "Update AWC on the tablet and the laptop to the same version.");
+            Reply(ssl, false, "VERSION", "Update AWC on the tablet and the computer to the same version.");
             return null;
         }
         string name = PairingStore.Sanitize(hello.StrOrNull("device") ?? "Tablet");
@@ -283,7 +283,7 @@ public sealed class AwcServer : IDisposable
         Wire.WriteFrame(ssl, MessageType.ServerHello, new KvMessage().Set("v", Wire.ProtocolVersion)
             .Set("host", _id.HostId).Set("name", _opt.HostName).Set("nonce", nonce).Set("pairing", open));
 
-        // The tablet checks our certificate before it decides: proof for a laptop it knows, pairing otherwise.
+        // The tablet checks our certificate before it decides: proof for a computer it knows, pairing otherwise.
         var next = Wire.Expect(ssl, MessageType.Auth, MessageType.PairRound1, MessageType.Bye);
         if (next.Type == MessageType.Bye) return null;          // it needs a code from the user first
 
@@ -293,7 +293,7 @@ public sealed class AwcServer : IDisposable
             var device = _store.Find(auth.Str("pid"));
             if (device == null)
             {
-                Reply(ssl, false, "UNKNOWN_DEVICE", "This laptop doesn't know this tablet any more. Pair again.");
+                Reply(ssl, false, "UNKNOWN_DEVICE", "This computer doesn't know this tablet any more. Pair again.");
                 Raise(AwcEventKind.Rejected, $"Unknown tablet from {remote}.");
                 return null;
             }
@@ -326,7 +326,7 @@ public sealed class AwcServer : IDisposable
             lock (_lock) code = PairingOpenLocked ? _code : null;
             if (code == null)
             {
-                Reply(ssl, false, "PAIRING_CLOSED", "On the laptop, open AWC and click Pair a new tablet.");
+                Reply(ssl, false, "PAIRING_CLOSED", "On the computer, open AWC and click Pair a new tablet.");
                 return null;
             }
 
@@ -345,7 +345,7 @@ public sealed class AwcServer : IDisposable
             if (!CryptographicOperations.FixedTimeEquals(expected, confirm.Bytes("mac")))
             {
                 RecordFailure();
-                Reply(ssl, false, "BAD_CODE", "That code didn't match. Check the code on the laptop and try again.");
+                Reply(ssl, false, "BAD_CODE", "That code didn't match. Check the code on the computer and try again.");
                 Raise(AwcEventKind.PairingFailed, $"Wrong pairing code from {remote}.");
                 return null;
             }
