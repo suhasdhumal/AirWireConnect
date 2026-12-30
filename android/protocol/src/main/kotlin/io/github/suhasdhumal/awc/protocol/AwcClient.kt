@@ -19,7 +19,7 @@ import javax.net.ssl.SSLEngine
 import javax.net.ssl.X509ExtendedTrustManager
 import kotlin.concurrent.thread
 
-/** A laptop this tablet has paired with. [fingerprint] pins the laptop's TLS certificate. */
+/** A computer this tablet has paired with. [fingerprint] pins the computer's TLS certificate. */
 class PairedHost(
     val hostId: String,
     val name: String,
@@ -40,9 +40,9 @@ object PointerAction {
 /**
  * The tablet side of AWC protocol 2.
  *
- * Connects over TLS, then checks the laptop's certificate fingerprint before sending anything secret:
- *  - a laptop it has paired with gets an HMAC proof of the pairing token (resume);
- *  - an unknown laptop gets the J-PAKE pairing exchange if [pairingCode] is set, or a polite Bye
+ * Connects over TLS, then checks the computer's certificate fingerprint before sending anything secret:
+ *  - a computer it has paired with gets an HMAC proof of the pairing token (resume);
+ *  - an unknown computer gets the J-PAKE pairing exchange if [pairingCode] is set, or a polite Bye
  *    and [Listener.onClosed] with code NEEDS_CODE so the UI can ask for the code.
  */
 class AwcClient(
@@ -58,13 +58,13 @@ class AwcClient(
     private val readTimeoutMs: Int = 8000,
 ) {
     interface Listener {
-        /** A new laptop accepted the code. Store [host]; it is needed for every later connection. */
+        /** A new computer accepted the code. Store [host]; it is needed for every later connection. */
         fun onPaired(host: PairedHost)
         fun onConnected(hostName: String)
         fun onVideoConfig(width: Int, height: Int, codec: String)
         /** One encoded frame. Called on the reader thread. */
         fun onFrame(data: ByteArray)
-        /** The session ended. [error] is null after [stop]. NEEDS_CODE means: ask for the laptop's code. */
+        /** The session ended. [error] is null after [stop]. NEEDS_CODE means: ask for the computer's code. */
         fun onClosed(error: AwcException?, hostName: String?)
     }
 
@@ -73,7 +73,7 @@ class AwcClient(
     @Volatile private var out: OutputStream? = null
     @Volatile private var hostName: String? = null
 
-    /** SHA-256 of the laptop's certificate, once the TLS handshake is done. */
+    /** SHA-256 of the computer's certificate, once the TLS handshake is done. */
     @Volatile var peerFingerprint: ByteArray? = null
         private set
     private val sender = Executors.newSingleThreadExecutor()
@@ -118,7 +118,7 @@ class AwcClient(
         } catch (e: AwcException) {
             error = e
         } catch (e: SocketTimeoutException) {
-            error = AwcException("TIMEOUT", "The laptop stopped answering.")
+            error = AwcException("TIMEOUT", "The computer stopped answering.")
         } catch (e: Exception) {
             error = AwcException("NETWORK", e.message ?: e.javaClass.simpleName)
         } finally {
@@ -145,7 +145,7 @@ class AwcClient(
         val ssl = ctx.socketFactory.createSocket(raw, address, port, true) as SSLSocket
         socket = ssl
         ssl.enabledProtocols = ssl.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
-        // Ask for endpoint identification. Laptops have self-signed certificates and are reached by IP,
+        // Ask for endpoint identification. Computers have self-signed certificates and are reached by IP,
         // so PinningTrustManager does the identification itself, by certificate fingerprint. Because it is
         // an X509ExtendedTrustManager, the platform hands this check to it instead of matching host names.
         val params = ssl.sslParameters
@@ -154,12 +154,12 @@ class AwcClient(
         try {
             ssl.startHandshake()
         } catch (e: javax.net.ssl.SSLException) {
-            // A laptop we have not paired with, and no code yet: stop before anything else is sent.
-            if (trust.rejectedUnknown) throw AwcException("NEEDS_CODE", "Enter the code shown on the laptop.")
+            // A computer we have not paired with, and no code yet: stop before anything else is sent.
+            if (trust.rejectedUnknown) throw AwcException("NEEDS_CODE", "Enter the code shown on the computer.")
             throw e
         }
 
-        val fingerprint = trust.fingerprint ?: throw AwcException("NETWORK", "The laptop sent no certificate.")
+        val fingerprint = trust.fingerprint ?: throw AwcException("NETWORK", "The computer sent no certificate.")
         peerFingerprint = fingerprint
         val paired = findPaired(fingerprint)
 
@@ -170,7 +170,7 @@ class AwcClient(
         Wire.write(o, Msg.HELLO, KvMessage().set("v", Wire.PROTOCOL_VERSION).set("device", deviceName)
             .set("app", appVersion).set("sw", s.width).set("sh", s.height).set("rot", s.rotation))
         val hello = KvMessage.parse(Wire.expect(input, Msg.SERVER_HELLO).payload)
-        if (hello.int("v") != Wire.PROTOCOL_VERSION) throw AwcException("VERSION", "Update AWC on the laptop.")
+        if (hello.int("v") != Wire.PROTOCOL_VERSION) throw AwcException("VERSION", "Update AWC on the computer.")
         hostName = hello.str("name")
         val nonce = hello.bytes("nonce")
         val hostId = hello.str("host") ?: ""
@@ -193,23 +193,23 @@ class AwcClient(
                 val confirm = KvMessage.parse(Wire.expect(input, Msg.PAIR_CONFIRM).payload)
                 val expected = PairingParty.confirmMac(key, true, fingerprint, nonce)
                 if (!MessageDigest.isEqual(expected, confirm.bytes("mac"))) {
-                    throw AwcException("BAD_CODE", "The laptop could not prove it knows the code.")
+                    throw AwcException("BAD_CODE", "The computer could not prove it knows the code.")
                 }
                 expectOk(input)
-                listener.onPaired(PairedHost(hostId, hostName ?: "Laptop", fingerprint,
+                listener.onPaired(PairedHost(hostId, hostName ?: "Computer", fingerprint,
                     confirm.str("pid") ?: throw AwcException("NETWORK", "No pairing id"), PairingParty.token(key)))
             }
             else -> {
                 Wire.write(o, Msg.BYE, KvMessage().set("reason", "needs-code"))
                 throw AwcException(if (hello.bool("pairing")) "NEEDS_CODE" else "PAIRING_CLOSED",
-                    "Enter the code shown on the laptop.")
+                    "Enter the code shown on the computer.")
             }
         }
 
         out = o
-        listener.onConnected(hostName ?: "Laptop")
+        listener.onConnected(hostName ?: "Computer")
 
-        // Keep-alive: the laptop drops a tablet it hasn't heard from in 15 s.
+        // Keep-alive: the computer drops a tablet it hasn't heard from in 15 s.
         thread(isDaemon = true, name = "awc-ping") {
             while (running && out === o) {
                 try { Thread.sleep(3000) } catch (_: InterruptedException) { break }
@@ -225,24 +225,24 @@ class AwcClient(
                     listener.onVideoConfig(m.int("w"), m.int("h"), m.str("codec") ?: "jpeg")
                 }
                 Msg.VIDEO_FRAME -> listener.onFrame(f.payload)
-                Msg.BYE -> throw AwcException("BYE", KvMessage.parse(f.payload).str("message") ?: "The laptop stopped sharing.")
+                Msg.BYE -> throw AwcException("BYE", KvMessage.parse(f.payload).str("message") ?: "The computer stopped sharing.")
                 Msg.RESULT -> {
                     val m = KvMessage.parse(f.payload)
                     if (!m.bool("ok")) throw AwcException(m.str("error") ?: "ERROR", m.str("message") ?: "Disconnected.")
                 }
             }
         }
-        if (running) throw AwcException("CLOSED", "The laptop stopped sharing.")
+        if (running) throw AwcException("CLOSED", "The computer stopped sharing.")
     }
 
     private fun expectOk(input: DataInputStream) {
         val m = KvMessage.parse(Wire.expect(input, Msg.RESULT).payload)
-        if (!m.bool("ok")) throw AwcException(m.str("error") ?: "ERROR", m.str("message") ?: "The laptop refused the connection.")
+        if (!m.bool("ok")) throw AwcException(m.str("error") ?: "ERROR", m.str("message") ?: "The computer refused the connection.")
     }
 
     /**
-     * Checks the laptop's certificate by its SHA-256 fingerprint (laptops use self-signed certificates,
-     * so there is no CA to ask). A pinned laptop passes. An unknown laptop passes only when the user has
+     * Checks the computer's certificate by its SHA-256 fingerprint (computers use self-signed certificates,
+     * so there is no CA to ask). A pinned computer passes. An unknown computer passes only when the user has
      * entered a pairing code; the J-PAKE confirmation then binds the code to this exact certificate, so a
      * relay in the middle fails. Anything else is refused during the handshake.
      */
@@ -255,7 +255,7 @@ class AwcClient(
             val fp = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
             if (!allowed(fp)) {
                 rejectedUnknown = true
-                throw CertificateException("Unknown laptop")
+                throw CertificateException("Unknown computer")
             }
             fingerprint = fp
         }
@@ -278,13 +278,13 @@ class AwcClient(
     }
 }
 
-/** A laptop that answered a discovery probe. */
+/** A computer that answered a discovery probe. */
 data class FoundHost(val address: String, val port: Int, val hostId: String, val name: String, val pairingOpen: Boolean)
 
 object Discovery {
     /**
      * Broadcasts a probe on every IPv4 network the tablet is on and collects answers for [timeoutMs].
-     * Laptops answer only while AWC is switched on there.
+     * Computers answer only while AWC is switched on there.
      */
     fun find(timeoutMs: Int = 1500): List<FoundHost> {
         val nonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -310,7 +310,7 @@ object Discovery {
                     val m = KvMessage.parse(buf.copyOf(pkt.length))
                     if (m.int("awc") != Wire.PROTOCOL_VERSION || !MessageDigest.isEqual(m.bytes("nonce"), nonce)) continue
                     val h = FoundHost(pkt.address.hostAddress ?: continue, m.int("port", Wire.DEFAULT_PORT),
-                        m.str("host") ?: "", (m.str("name") ?: "Laptop").take(40), m.bool("pairing"))
+                        m.str("host") ?: "", (m.str("name") ?: "Computer").take(40), m.bool("pairing"))
                     found.putIfAbsent(h.hostId + "@" + h.address, h)
                 } catch (_: Exception) { }
             }

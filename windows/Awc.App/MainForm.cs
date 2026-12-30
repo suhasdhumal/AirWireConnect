@@ -447,7 +447,7 @@ internal static class ScreenSwitch
     }
 }
 
-/// <summary>USB without Wi-Fi: forwards the tablet's port 7878 to this laptop when adb is installed.</summary>
+/// <summary>USB without Wi-Fi: forwards the tablet's port 7878 to this computer when adb is installed.</summary>
 internal static class Adb
 {
     private static string? Find()

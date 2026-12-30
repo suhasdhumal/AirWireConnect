@@ -12,14 +12,14 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 
 /**
- * Shows the laptop's screen. Frames are decoded and drawn on the network thread straight onto the
+ * Shows the computer's screen. Frames are decoded and drawn on the network thread straight onto the
  * surface, so nothing is shared with the UI thread except the size used to map touches.
  * [clear] paints it black, so a dropped connection never leaves an old picture behind.
  */
 class StreamView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     SurfaceView(context, attrs), SurfaceHolder.Callback {
 
-    /** Called with normalized 0..1 coordinates on the laptop's screen. */
+    /** Called with normalized 0..1 coordinates on the computer's screen. */
     var onPointer: ((action: Int, x: Float, y: Float) -> Unit)? = null
 
     @Volatile private var ready = false

@@ -77,7 +77,7 @@ class InteropTest {
 
     @Test
     fun pairsResumesAndRejectsWrongCode() {
-        // Unknown laptop and no code: the client must stop and ask for the code.
+        // Unknown computer and no code: the client must stop and ask for the code.
         val ask = Recorder()
         client(null, emptyList(), ask).start()
         assertTrue(ask.closed.await(20, TimeUnit.SECONDS))
@@ -112,7 +112,7 @@ class InteropTest {
         assertTrue(again.connected)
         c2.stop()
 
-        // The laptop forgets the tablet: resume must fail cleanly.
+        // The computer forgets the tablet: resume must fail cleanly.
         stdin.write("forget\n"); stdin.flush()
         waitFor("FORGOT")
         val forgotten = Recorder()

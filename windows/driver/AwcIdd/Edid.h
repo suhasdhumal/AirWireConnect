@@ -1,6 +1,6 @@
 #pragma once
 // Builds a 128-byte EDID 1.4 for the AWC virtual monitor: preferred 2000x1200@60 (5:3, the shape
-// of the OPPO Pad Air and similar tablets), then 1920x1080@60. The driver offers more modes itself.
+// of many 10-inch tablets), then 1920x1080@60. The driver offers more modes itself.
 // Manufacturer ID "SSD" (kept from the first version), product 0x0002, name "AWC Display".
 
 #include <windows.h>

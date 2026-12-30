@@ -18,7 +18,7 @@ Thanks for helping. Bug reports, fixes and ideas are all welcome.
 | Screen driver | `windows/driver/` | Visual Studio 2022 with the WDK |
 | Installer | `windows/installer/` | Inno Setup 6 |
 
-The interop test runs the tablet's protocol code against the real laptop protocol code:
+The interop test runs the tablet's protocol code against the real computer protocol code:
 
 ```bash
 dotnet build windows/Awc.TestHost -c Release -o out/testhost

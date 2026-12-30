@@ -13,7 +13,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Laptops this tablet has paired with. The pairing secret is encrypted with a key that lives in the
+ * Computers this tablet has paired with. The pairing secret is encrypted with a key that lives in the
  * Android Keystore and never leaves it; the rest (names, certificate fingerprints) is not secret.
  */
 class PairedHosts(context: Context) {
@@ -60,7 +60,7 @@ class PairedHosts(context: Context) {
         }
         return PairedHost(
             hostId = prefs.getString("$id.hostId", "") ?: "",
-            name = prefs.getString("$id.name", "Laptop") ?: "Laptop",
+            name = prefs.getString("$id.name", "Computer") ?: "Computer",
             fingerprint = hexToBytes(id),
             pairingId = prefs.getString("$id.pid", null) ?: return null,
             token = token,

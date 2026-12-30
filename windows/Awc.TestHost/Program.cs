@@ -1,4 +1,4 @@
-// A cross-platform AWC laptop stand-in for automated tests. It serves a tiny synthetic picture
+// A cross-platform AWC computer stand-in for automated tests. It serves a tiny synthetic picture
 // instead of the real screen and prints events, so the tablet's protocol code can be tested on Linux.
 //   Awc.TestHost --port 17878 --code 123456 [--state DIR]
 using System.Net;

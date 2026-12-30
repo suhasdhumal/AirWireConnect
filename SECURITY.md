@@ -19,17 +19,17 @@ Only the latest release gets security fixes.
 
 Protected:
 
-- **Nothing listens until you click Connect** on the laptop. Disconnect, or exiting AWC, closes
+- **Nothing listens until you click Connect** on the computer. Disconnect, or exiting AWC, closes
   the listener and switches the AWC screen off.
-- **Pairing.** A tablet must be paired once with the 6-digit code the laptop shows. Pairing uses
+- **Pairing.** A tablet must be paired once with the 6-digit code the computer shows. Pairing uses
   J-PAKE (RFC 8236): the code is never sent, and someone watching the network, or pretending to
-  be the laptop, can't work it out offline. Each code allows 3 wrong tries, then changes; pairing
+  be the computer, can't work it out offline. Each code allows 3 wrong tries, then changes; pairing
   closes after 10 wrong tries or a few minutes.
 - **Encryption and authentication.** Video and touch travel inside TLS 1.2/1.3. The tablet pins
-  the laptop's certificate when it pairs and refuses a different one later. The pairing result
+  the computer's certificate when it pairs and refuses a different one later. The pairing result
   is bound to that certificate, so a relay in the middle fails. Later connections prove the
   tablet's pairing with an HMAC over a fresh nonce; the secret itself is never sent.
-- **Secrets at rest.** On Windows the laptop's key and the paired tablets are encrypted for the
+- **Secrets at rest.** On Windows the computer's key and the paired tablets are encrypted for the
   signed-in user with DPAPI. On Android the pairing secret is encrypted with a key held in the
   Android Keystore and is excluded from backups.
 - **Firewall.** The installer allows AWC in only on *Private* networks (TCP 7878, UDP 7879).
@@ -39,14 +39,14 @@ Not protected, or limits to know:
 - **Anyone signed in to the same Windows PC** can read the AWC screen's frames from the driver's
   shared memory while it is switched on, and can start the two "AWC Display" tasks that switch
   the AWC screen on and off.
-- **Discovery is unauthenticated.** Any device on the network can see that a laptop runs AWC
+- **Discovery is unauthenticated.** Any device on the network can see that a computer runs AWC
   (its name and a short id) while AWC is connected. It can't connect without pairing.
 - **A paired tablet has the mouse.** Treat pairing a tablet like plugging in a mouse.
 - **The driver certificate.** Until the project has a commercial code-signing certificate, each
   release signs the screen driver with a throwaway certificate whose private key is deleted when
   the build finishes. The installer adds that certificate to the PC's trusted stores so Windows
   accepts the driver; uninstalling removes it.
-- **USB with adb** forwards a port on the tablet to the laptop; any app on the tablet can reach
+- **USB with adb** forwards a port on the tablet to the computer; any app on the tablet can reach
   it, but it still needs a pairing.
 
 ## For maintainers

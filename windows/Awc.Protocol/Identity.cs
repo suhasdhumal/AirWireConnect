@@ -17,12 +17,12 @@ public sealed class NoProtection : ISecretProtector
     public byte[] Unprotect(byte[] data) => data;
 }
 
-/// <summary>The laptop's long-term TLS certificate. Tablets pin its SHA-256 fingerprint when they pair.</summary>
+/// <summary>The computer's long-term TLS certificate. Tablets pin its SHA-256 fingerprint when they pair.</summary>
 public sealed class HostIdentity
 {
     public X509Certificate2 Certificate { get; }
     public byte[] Fingerprint { get; }
-    /// <summary>Short public id, the first 8 bytes of the fingerprint in hex. Lets a tablet spot its laptop.</summary>
+    /// <summary>Short public id, the first 8 bytes of the fingerprint in hex. Lets a tablet spot its computer.</summary>
     public string HostId => Convert.ToHexString(Fingerprint, 0, 8).ToLowerInvariant();
 
     private HostIdentity(X509Certificate2 cert)
@@ -55,7 +55,7 @@ public sealed class HostIdentity
     private static byte[] CreatePfx()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var req = new CertificateRequest("CN=AWC laptop", key, HashAlgorithmName.SHA256);
+        var req = new CertificateRequest("CN=AWC computer", key, HashAlgorithmName.SHA256);
         req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
         req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
         req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
@@ -70,7 +70,7 @@ public sealed class HostIdentity
 
 public sealed record PairedDevice(string Id, string Name, byte[] Token, DateTime PairedUtc);
 
-/// <summary>Tablets paired with this laptop, stored encrypted.</summary>
+/// <summary>Tablets paired with this computer, stored encrypted.</summary>
 public sealed class PairingStore
 {
     private readonly string? _path;

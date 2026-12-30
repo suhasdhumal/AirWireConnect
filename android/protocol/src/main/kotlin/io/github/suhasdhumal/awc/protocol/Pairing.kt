@@ -14,7 +14,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * One-time pairing with the code shown on the laptop, using J-PAKE (RFC 8236). The code is never sent,
+ * One-time pairing with the code shown on the computer, using J-PAKE (RFC 8236). The code is never sent,
  * and what crosses the network can't be used to guess it offline. Mirrors windows/Awc.Protocol/Pairing.cs.
  */
 class PairingParty(isHost: Boolean, code: String) {
