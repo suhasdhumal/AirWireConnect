@@ -3,6 +3,7 @@
     <string name="app_name">AWC</string>
     <string name="brand_full">AirWireConnect™</string>
     <string name="connect">Connect</string>
+    <string name="your_laptop">your laptop</string>
     <string name="disconnect">Disconnect</string>
     <string name="options">More options</string>
     <string name="status_idle">Tap Connect. AWC finds your laptop over USB or Wi-Fi.</string>

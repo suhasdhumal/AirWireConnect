@@ -16,9 +16,9 @@ tablet; the tablet tries that first.
 
 ## Connection (TCP 7878, TLS 1.2 or 1.3)
 
-The laptop has a long-lived self-signed ECDSA P-256 certificate. The tablet accepts any
-certificate during the handshake, computes its SHA-256 fingerprint `fpH`, and decides before it
-sends anything secret.
+The laptop has a long-lived self-signed ECDSA P-256 certificate. During the handshake the tablet
+computes its SHA-256 fingerprint `fpH` and accepts it only if it is pinned from an earlier pairing,
+or if the user has just typed a pairing code (the pairing then binds the code to `fpH`).
 
 Every message inside TLS is `u8 type | u32 length (big-endian) | payload`. Most payloads are
 key-value maps: `u16 count`, then per entry `u16 key length | UTF-8 key | u32 value length | value`.
@@ -60,8 +60,9 @@ A wrong code gives `BAD_CODE`. Three wrong tries change the code; ten close pair
 
 ### Unknown laptop, no code
 
-The tablet sends `Bye` after `ServerHello` and asks the user for the code (`NEEDS_CODE`), or
-tells them to open pairing on the laptop (`PAIRING_CLOSED`).
+The tablet refuses the certificate, so the TLS handshake fails before anything is sent, and the
+app asks the user for the code. If pairing is not open on the laptop, the pairing attempt gets
+`PAIRING_CLOSED` and the app tells the user to click Pair a new tablet there.
 
 ## Shared memory (driver → app)
 

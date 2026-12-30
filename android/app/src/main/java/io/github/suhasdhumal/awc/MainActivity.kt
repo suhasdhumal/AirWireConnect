@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         setStatus(getString(R.string.status_searching), working = true)
         thread(name = "awc-find") {
             if (Discovery.usbTunnelOpen()) {
-                ui.post { connectTo(Target("127.0.0.1", Wire.DEFAULT_PORT, "USB"), code = null) }
+                ui.post { connectTo(Target("127.0.0.1", Wire.DEFAULT_PORT, null), code = null) }
                 return@thread
             }
             val found = try { Discovery.find() } catch (_: Exception) { emptyList() }
@@ -202,7 +202,7 @@ class MainActivity : Activity() {
     private fun connectTo(target: Target, code: String?) {
         client?.stop()
         lastTarget = target
-        setStatus(getString(R.string.status_connecting, target.name ?: target.address), working = true)
+        setStatus(getString(R.string.status_connecting, target.name ?: getString(R.string.your_laptop)), working = true)
         lateinit var c: AwcClient
         c = AwcClient(
             address = target.address,
@@ -246,7 +246,7 @@ class MainActivity : Activity() {
             setStatus(getString(R.string.status_ended), working = false)
             return
         }
-        val name = hostName ?: target.name ?: target.address
+        val name = hostName ?: target.name ?: getString(R.string.your_laptop)
         when (e.code) {
             "NEEDS_CODE" -> askCode(target, name, closed = false)
             "PAIRING_CLOSED" -> askCode(target, name, closed = true)

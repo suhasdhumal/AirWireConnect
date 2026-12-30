@@ -130,9 +130,9 @@ class AwcClient(
     }
 
     private fun session() {
-        val seen = arrayOfNulls<X509Certificate>(1)
+        val trust = PinningTrustManager { fp -> findPaired(fp) != null || pairingCode != null }
         val ctx = SSLContext.getInstance("TLS")
-        ctx.init(null, arrayOf(CapturingTrustManager(seen)), SecureRandom())
+        ctx.init(null, arrayOf(trust), SecureRandom())
 
         val raw = Socket()
         socket = raw
@@ -143,12 +143,18 @@ class AwcClient(
         val ssl = ctx.socketFactory.createSocket(raw, address, port, true) as SSLSocket
         socket = ssl
         ssl.enabledProtocols = ssl.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
-        ssl.startHandshake()
+        try {
+            ssl.startHandshake()
+        } catch (e: javax.net.ssl.SSLException) {
+            // A laptop we have not paired with, and no code yet: stop before anything else is sent.
+            if (trust.rejectedUnknown) throw AwcException("NEEDS_CODE", "Enter the code shown on the laptop.")
+            throw e
+        }
 
-        val cert = seen[0] ?: throw AwcException("NETWORK", "The laptop sent no certificate.")
-        val fingerprint = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+        val fingerprint = trust.fingerprint ?: throw AwcException("NETWORK", "The laptop sent no certificate.")
         peerFingerprint = fingerprint
         val paired = findPaired(fingerprint)
+
         val o = BufferedOutputStream(ssl.outputStream, 64 * 1024)
         val input = DataInputStream(BufferedInputStream(ssl.inputStream, 64 * 1024))
 
@@ -227,17 +233,28 @@ class AwcClient(
     }
 
     /**
-     * Accepts any certificate during the TLS handshake and records it. The fingerprint is checked right
-     * after the handshake, before anything secret is sent: against the pinned laptop, or bound into the
-     * pairing confirmation, which a relay in the middle cannot fake.
+     * Checks the laptop's certificate by its SHA-256 fingerprint (laptops use self-signed certificates,
+     * so there is no CA to ask). A pinned laptop passes. An unknown laptop passes only when the user has
+     * entered a pairing code; the J-PAKE confirmation then binds the code to this exact certificate, so a
+     * relay in the middle fails. Anything else is refused during the handshake.
      */
-    private class CapturingTrustManager(private val seen: Array<X509Certificate?>) : X509TrustManager {
+    private class PinningTrustManager(private val allowed: (ByteArray) -> Boolean) : X509TrustManager {
+        @Volatile var fingerprint: ByteArray? = null
+        @Volatile var rejectedUnknown = false
+
         override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) =
-            throw java.security.cert.CertificateException("Not a server")
+            throw java.security.cert.CertificateException("AWC tablets don't accept connections")
+
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
             if (chain.isEmpty()) throw java.security.cert.CertificateException("No certificate")
-            seen[0] = chain[0]
+            val fp = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
+            if (!allowed(fp)) {
+                rejectedUnknown = true
+                throw java.security.cert.CertificateException("Unknown laptop")
+            }
+            fingerprint = fp
         }
+
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
