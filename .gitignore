@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+x64/
+*.user
+android-client/build/
+android-client/.gradle/
+*.apk
+*.cer
+*.pfx

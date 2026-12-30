@@ -1,0 +1,63 @@
+; SecondScreenIdd.inf - PadBridge UMDF2 IddCx virtual display driver.
+; Structure follows Microsoft's IddSampleDriver.inf. Install-Driver.ps1 stamps, signs and installs it.
+
+[Version]
+Signature="$Windows NT$"
+Class=Display
+ClassGuid={4D36E968-E325-11CE-BFC1-08002BE10318}
+ClassVer=2.0
+Provider=%ManufacturerName%
+CatalogFile=SecondScreenIdd.cat
+DriverVer=12/29/2026,1.1.0.0
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64.10.0...18362
+
+[Standard.NTamd64.10.0...18362]
+%DeviceName%=SecondScreen_Install, Root\SecondScreenIdd
+
+[SourceDisksNames]
+1=%DiskName%
+
+[SourceDisksFiles]
+SecondScreenIdd.dll=1
+
+[DestinationDirs]
+SecondScreen_CopyFiles=12,UMDF              ; System32\drivers\UMDF
+
+[SecondScreen_Install.NT]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+CopyFiles=SecondScreen_CopyFiles
+
+[SecondScreen_CopyFiles]
+SecondScreenIdd.dll
+
+[SecondScreen_Install.NT.hw]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.HW
+AddReg=SecondScreen_AddReg
+
+[SecondScreen_AddReg]
+HKR,,"UpperFilters",0x00010000,"IndirectKmd"
+HKR,"WUDF","DeviceGroupId",0x00000000,"SecondScreenIddGroup"
+
+[SecondScreen_Install.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[SecondScreen_Install.NT.Wdf]
+UmdfService=SecondScreenIdd,SecondScreen_WdfSect
+UmdfServiceOrder=SecondScreenIdd
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[SecondScreen_WdfSect]
+UmdfLibraryVersion=2.25.0
+ServiceBinary=%12%\UMDF\SecondScreenIdd.dll
+UmdfExtensions=IddCx0102
+
+[Strings]
+ManufacturerName="PadBridge"
+DiskName="PadBridge Installation Disk"
+DeviceName="PadBridge Virtual Display"
