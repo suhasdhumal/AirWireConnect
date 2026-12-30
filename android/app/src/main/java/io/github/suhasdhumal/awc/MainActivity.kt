@@ -1,5 +1,6 @@
 package io.github.suhasdhumal.awc
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -395,14 +397,14 @@ class MainActivity : Activity() {
         client?.sendScreen(screenInfo())
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (!streaming) {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-            return
+    /** Android 12 and older deliver Back as a key; Android 13+ uses the callback registered in interceptBack. */
+    @SuppressLint("GestureBackNavigation")
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && streaming && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            onStreamBack()
+            return true
         }
-        onStreamBack()
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onDestroy() {

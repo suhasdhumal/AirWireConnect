@@ -14,7 +14,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.X509TrustManager
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.X509ExtendedTrustManager
 import kotlin.concurrent.thread
 
 /** A laptop this tablet has paired with. [fingerprint] pins the laptop's TLS certificate. */
@@ -143,6 +145,12 @@ class AwcClient(
         val ssl = ctx.socketFactory.createSocket(raw, address, port, true) as SSLSocket
         socket = ssl
         ssl.enabledProtocols = ssl.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+        // Ask for endpoint identification. Laptops have self-signed certificates and are reached by IP,
+        // so PinningTrustManager does the identification itself, by certificate fingerprint. Because it is
+        // an X509ExtendedTrustManager, the platform hands this check to it instead of matching host names.
+        val params = ssl.sslParameters
+        params.endpointIdentificationAlgorithm = "HTTPS"
+        ssl.sslParameters = params
         try {
             ssl.startHandshake()
         } catch (e: javax.net.ssl.SSLException) {
@@ -238,22 +246,28 @@ class AwcClient(
      * entered a pairing code; the J-PAKE confirmation then binds the code to this exact certificate, so a
      * relay in the middle fails. Anything else is refused during the handshake.
      */
-    private class PinningTrustManager(private val allowed: (ByteArray) -> Boolean) : X509TrustManager {
+    private class PinningTrustManager(private val allowed: (ByteArray) -> Boolean) : X509ExtendedTrustManager() {
         @Volatile var fingerprint: ByteArray? = null
         @Volatile var rejectedUnknown = false
 
-        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) =
-            throw java.security.cert.CertificateException("AWC tablets don't accept connections")
-
-        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
-            if (chain.isEmpty()) throw java.security.cert.CertificateException("No certificate")
+        private fun check(chain: Array<X509Certificate>) {
+            if (chain.isEmpty()) throw CertificateException("No certificate")
             val fp = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
             if (!allowed(fp)) {
                 rejectedUnknown = true
-                throw java.security.cert.CertificateException("Unknown laptop")
+                throw CertificateException("Unknown laptop")
             }
             fingerprint = fp
         }
+
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = check(chain)
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, socket: Socket?) = check(chain)
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, engine: SSLEngine?) = check(chain)
+
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = refuseClient()
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String, socket: Socket?) = refuseClient()
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String, engine: SSLEngine?) = refuseClient()
+        private fun refuseClient(): Nothing = throw CertificateException("AWC tablets don't accept connections")
 
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
