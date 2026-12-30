@@ -1,0 +1,17 @@
+# Security and version updates arrive as pull requests for review. Nothing merges or releases by itself.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      android-build:
+        patterns: ["com.android.*", "org.jetbrains.kotlin*"]
+  - package-ecosystem: nuget
+    directory: /windows
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

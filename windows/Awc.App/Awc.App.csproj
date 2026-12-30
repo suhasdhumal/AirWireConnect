@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>AWC</AssemblyName>
+    <RootNamespace>Awc.App</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>..\..\brand\AWC.ico</ApplicationIcon>
+    <Product>AWC (AirWireConnect)</Product>
+    <Description>AWC - use your tablet as an extra screen</Description>
+    <Company>AWC open-source project</Company>
+    <Copyright>Copyright the AWC authors. Apache License 2.0.</Copyright>
+    <Version>2.0.0</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Awc.Windows\Awc.Windows.csproj" />
+    <EmbeddedResource Include="..\..\brand\AWC.ico" LogicalName="AWC.ico" />
+  </ItemGroup>
+
+</Project>

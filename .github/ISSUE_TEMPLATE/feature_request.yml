@@ -1,0 +1,19 @@
+name: Feature request
+description: An idea to make AWC better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: input
+    id: platform
+    attributes:
+      label: Devices
+      placeholder: "OPPO Pad Air with a Surface Pro 7"

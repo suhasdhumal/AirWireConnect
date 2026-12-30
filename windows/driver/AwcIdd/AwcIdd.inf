@@ -1,0 +1,63 @@
+; AwcIdd.inf - AWC (AirWireConnect) UMDF2 IddCx virtual display driver.
+; Structure follows Microsoft's IddSampleDriver.inf. The CI build stamps, catalogs and signs it.
+
+[Version]
+Signature="$Windows NT$"
+Class=Display
+ClassGuid={4D36E968-E325-11CE-BFC1-08002BE10318}
+ClassVer=2.0
+Provider=%ManufacturerName%
+CatalogFile=AwcIdd.cat
+DriverVer=12/30/2026,2.0.0.0
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64.10.0...18362
+
+[Standard.NTamd64.10.0...18362]
+%DeviceName%=AwcIdd_Install, Root\AwcIdd
+
+[SourceDisksNames]
+1=%DiskName%
+
+[SourceDisksFiles]
+AwcIdd.dll=1
+
+[DestinationDirs]
+AwcIdd_CopyFiles=12,UMDF              ; System32\drivers\UMDF
+
+[AwcIdd_Install.NT]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+CopyFiles=AwcIdd_CopyFiles
+
+[AwcIdd_CopyFiles]
+AwcIdd.dll
+
+[AwcIdd_Install.NT.hw]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.HW
+AddReg=AwcIdd_AddReg
+
+[AwcIdd_AddReg]
+HKR,,"UpperFilters",0x00010000,"IndirectKmd"
+HKR,"WUDF","DeviceGroupId",0x00000000,"AwcIddGroup"
+
+[AwcIdd_Install.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[AwcIdd_Install.NT.Wdf]
+UmdfService=AwcIdd,AwcIdd_WdfSect
+UmdfServiceOrder=AwcIdd
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[AwcIdd_WdfSect]
+UmdfLibraryVersion=2.25.0
+ServiceBinary=%12%\UMDF\AwcIdd.dll
+UmdfExtensions=IddCx0102
+
+[Strings]
+ManufacturerName="AirWireConnect"
+DiskName="AWC Installation Disk"
+DeviceName="AWC Virtual Display"
