@@ -88,7 +88,7 @@ jobs:
         shell: pwsh
         run: ./windows/driver/Build-DriverPackage.ps1 -OutDir out/payload/driver
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: AWC-android
           path: out/apk
