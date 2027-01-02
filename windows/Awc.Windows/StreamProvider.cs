@@ -73,7 +73,7 @@ public sealed class WindowsStreamProvider : IStreamProvider
         {
             if (!_s.FollowTablet || !_display.IsAwc) return;
             var err = _display.MatchTablet(sc);
-            _s.Log?.Invoke(err == null ? $"Matched the AWC screen to the tablet ({sc.Width}x{sc.Height})." : err);
+            _s.Log?.Invoke(err == null ? $"Matched the AWC screen to the device ({sc.Width}x{sc.Height})." : err);
             _source?.Dispose();
             _source = null;      // reopen with the new size
         }

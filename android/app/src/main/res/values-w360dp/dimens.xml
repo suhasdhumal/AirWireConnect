@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Most phones. -->
+    <dimen name="card_width">312dp</dimen>
+</resources>

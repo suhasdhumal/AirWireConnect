@@ -73,7 +73,7 @@ jobs:
           path: out/*
 
   windows:
-    needs: version
+    needs: [version, android]
     runs-on: windows-2022
     environment: release
     steps:
@@ -81,6 +81,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: out/android
       - name: Build
         shell: pwsh
         env:
@@ -100,6 +104,8 @@ jobs:
             else { ./windows/driver/Build-DriverPackage.ps1 -OutDir out/payload/driver }
             Copy-Item out/app/AWC.exe out/payload/
             Copy-Item windows/installer/setup.ps1 out/payload/
+            # Only a signed APK can be installed. Without signing secrets the installer goes without the app.
+            if (Test-Path "out/android/AWC-$v-android.apk") { Copy-Item "out/android/AWC-$v-android.apk" out/payload/AWC.apk }
             $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
             if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Host }
             & $iscc /Qp "/DAppVersion=$v" "/DPayload=$PWD\out\payload" windows/installer/AWC.iss

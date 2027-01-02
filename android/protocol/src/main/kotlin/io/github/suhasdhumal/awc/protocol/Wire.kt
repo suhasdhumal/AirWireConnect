@@ -30,6 +30,8 @@ object Wire {
     const val PROTOCOL_VERSION = 2
     const val DEFAULT_PORT = 7878
     const val DISCOVERY_PORT = 7879
+    /** UDP on the tablet: computers looking for tablets. */
+    const val TABLET_PORT = 7880
     const val MAX_CONTROL = 64 * 1024
     const val MAX_VIDEO = 16 * 1024 * 1024
 

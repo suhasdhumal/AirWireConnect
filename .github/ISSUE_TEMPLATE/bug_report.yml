@@ -13,7 +13,7 @@ body:
     attributes:
       label: Which part?
       options:
-        - Android tablet app
+        - Android app
         - Windows app
         - Windows installer
         - Screen driver
@@ -25,7 +25,7 @@ body:
     attributes:
       label: AWC version
       description: Shown in the app's About, or filled in for you by Send feedback.
-      placeholder: "2.0.0"
+      placeholder: "2.1.0"
     validations:
       required: true
   - type: input

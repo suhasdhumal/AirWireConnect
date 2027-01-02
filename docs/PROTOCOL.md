@@ -14,6 +14,18 @@ that matters is checked inside TLS.
 Over USB, `adb reverse tcp:7878 tcp:7878` makes the computer reachable at `127.0.0.1:7878` on the
 tablet; the tablet tries that first.
 
+### Finding tablets by name (UDP 7880 on the tablet)
+
+While the AWC window is open, the computer broadcasts
+`{q: "awc-tablet", v: 2, host: <host id>, nonce: 16 random bytes}` from a temporary port. A tablet with
+the app on screen answers the sender with `{awc: 2, tablet: <name>, paired: 0|1, nonce: <echo>}`.
+`paired` says whether the tablet knows that host id; it only changes the text in the list.
+
+When the user clicks a tablet, the computer starts listening and sends that tablet
+`{q: "awc-connect", v: 2, host, name, port, nonce}` three times (UDP can lose it; the tablet ignores
+repeats by nonce). The tablet then connects to the sender's address as if the user had tapped Connect.
+An invitation carries no authority: the pinned certificate or a pairing code decides, as below.
+
 ## Connection (TCP 7878, TLS 1.2 or 1.3)
 
 The computer has a long-lived self-signed ECDSA P-256 certificate. During the handshake the tablet
@@ -63,6 +75,15 @@ A wrong code gives `BAD_CODE`. Three wrong tries change the code; ten close pair
 The tablet refuses the certificate, so the TLS handshake fails before anything is sent, and the
 app asks the user for the code. If pairing is not open on the computer, the pairing attempt gets
 `PAIRING_CLOSED` and the app tells the user to click Pair a new tablet there.
+
+## Browser (HTTP and WebSocket, TCP 7881)
+
+Open only while the computer shows its QR code. The code holds `http://<address>:7881/#<key>`; the key
+is 128 random bits, works once, and stays out of requests because it is in the fragment. `GET /` is the
+viewer page, `GET /awc.apk` the Android app if it is installed next to AWC.exe, and `/ws` a WebSocket
+that must come from the same origin. Each binary WebSocket message is `u8 type | payload` with the
+types above. The browser sends Hello with the key as its payload, then ClientScreen, Pointer and Ping;
+the computer sends VideoConfig, VideoFrame and Pong. There is no TLS, see [SECURITY.md](../SECURITY.md).
 
 ## Shared memory (driver → app)
 

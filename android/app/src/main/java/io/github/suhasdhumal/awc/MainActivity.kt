@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -37,6 +38,7 @@ import io.github.suhasdhumal.awc.protocol.Discovery
 import io.github.suhasdhumal.awc.protocol.FoundHost
 import io.github.suhasdhumal.awc.protocol.PairedHost
 import io.github.suhasdhumal.awc.protocol.ScreenInfo
+import io.github.suhasdhumal.awc.protocol.TabletBeacon
 import io.github.suhasdhumal.awc.protocol.Wire
 import java.net.URLEncoder
 import kotlin.concurrent.thread
@@ -65,6 +67,10 @@ class MainActivity : Activity() {
     private var retries = 0
     private var lastBack = 0L
     private var backCallback: Any? = null
+    private var beacon: TabletBeacon? = null
+    private var wifiLock: WifiManager.MulticastLock? = null
+    private var codeDialog: AlertDialog? = null
+    private var ignoreInvitesUntil = 0L
 
     /** Where to connect: an address and the computer's name if discovery told us. */
     private data class Target(val address: String, val port: Int, val name: String?)
@@ -86,7 +92,61 @@ class MainActivity : Activity() {
         findViewById<ImageButton>(R.id.more).setOnClickListener(::showMenu)
         stream.onPointer = { action, x, y -> client?.sendPointer(action, x, y) }
 
-        if (savedInstanceState == null) playIntro()
+        setStatus(idleText(), working = false)
+        if (savedInstanceState == null) {
+            playIntro()
+            autoConnect()
+        }
+    }
+
+    /** Opened again from the home screen, or by AWC on the computer over USB. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        autoConnect()
+    }
+
+    // Computers can see this tablet by name only while the app is on screen.
+    override fun onStart() {
+        super.onStart()
+        // Without this lock some tablets drop broadcasts to save power.
+        wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager)
+            ?.createMulticastLock("awc-beacon")?.apply { setReferenceCounted(false); acquire() }
+        beacon = TabletBeacon(deviceName(), { paired.byHostId(it) != null }, { host -> ui.post { onInvite(host) } }).also { it.start() }
+    }
+
+    override fun onStop() {
+        beacon?.stop()
+        beacon = null
+        wifiLock?.release()
+        wifiLock = null
+        super.onStop()
+    }
+
+    private fun idle() = !busy && !streaming && client == null && codeDialog?.isShowing != true
+
+    private fun idleText() = getString(R.string.status_idle, deviceName())
+
+    /** Someone clicked this tablet in AWC on a computer. */
+    private fun onInvite(host: FoundHost) {
+        if (isFinishing || !idle()) return
+        // After Cancel, a computer this tablet doesn't know can't keep bringing the question back.
+        if (paired.byHostId(host.hostId) == null && System.currentTimeMillis() < ignoreInvitesUntil) return
+        retries = 0
+        connectTo(Target(host.address, host.port, host.name), code = null)
+    }
+
+    /** On opening: join the USB computer, or one this tablet already knows. Otherwise wait quietly. */
+    private fun autoConnect() {
+        if (!idle()) return
+        thread(name = "awc-auto") {
+            val target = if (Discovery.usbTunnelOpen()) {
+                Target("127.0.0.1", Wire.DEFAULT_PORT, null)
+            } else {
+                val found = try { Discovery.find() } catch (_: Exception) { emptyList() }
+                found.firstOrNull { paired.byHostId(it.hostId) != null }?.let { Target(it.address, it.port, it.name) }
+            } ?: return@thread
+            ui.post { if (!isFinishing && idle()) { retries = 0; connectTo(target, code = null) } }
+        }
     }
 
     // ---------- Look ----------
@@ -301,14 +361,22 @@ class MainActivity : Activity() {
                 val code = input.text.toString().filter(Char::isDigit)
                 if (code.length == 6) connectTo(target, code)
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ -> declineCode() }
+            .setOnCancelListener { declineCode() }
             .create()
         input.setOnEditorActionListener { _, _, _ ->
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             true
         }
+        codeDialog?.dismiss()
+        codeDialog = dialog
         dialog.show()
         input.requestFocus()
+    }
+
+    private fun declineCode() {
+        ignoreInvitesUntil = System.currentTimeMillis() + 30_000
+        setStatus(idleText(), working = false)
     }
 
     // ---------- Menu ----------
@@ -359,7 +427,7 @@ class MainActivity : Activity() {
     private fun sendFeedback() {
         val q = listOf(
             "template" to "bug_report.yml",
-            "component" to "Android tablet app",
+            "component" to "Android app",
             "version" to BuildConfig.VERSION_NAME,
             "platform" to "Android ${Build.VERSION.RELEASE}",
         ).joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
@@ -408,6 +476,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        codeDialog?.dismiss()
         client?.stop()
         client = null
         super.onDestroy()

@@ -51,8 +51,8 @@ public sealed record AwcEvent(AwcEventKind Kind, string Message, string? DeviceN
 public sealed class AwcServer : IDisposable
 {
     private const int HandshakeTimeoutMs = 15000;
-    private const int IdleTimeoutMs = 15000;           // the tablet pings every few seconds
-    private const int WriteTimeoutMs = 5000;
+    internal const int IdleTimeoutMs = 15000;           // the tablet pings every few seconds
+    internal const int WriteTimeoutMs = 5000;
     private const int MaxFailuresPerCode = 3;
     private const int MaxFailuresPerWindow = 10;
 
@@ -66,7 +66,9 @@ public sealed class AwcServer : IDisposable
     private TcpListener? _listener;
     private UdpClient? _udp;
     private CancellationTokenSource? _cts;
-    private Session? _active;
+    private Link? _active;
+    private BrowserServer? _browser;
+    private int _browserPort;
 
     private string? _code;
     private DateTime _pairingUntil;
@@ -93,6 +95,8 @@ public sealed class AwcServer : IDisposable
     }
 
     private bool PairingOpenLocked => _code != null && DateTime.UtcNow < _pairingUntil;
+
+    public bool HasPairedTablets => _store.Devices.Count > 0;
 
     public void OpenPairing(TimeSpan duration)
     {
@@ -128,20 +132,46 @@ public sealed class AwcServer : IDisposable
             }
             catch (SocketException ex)
             {
-                Raise(AwcEventKind.Error, $"Discovery unavailable ({ex.SocketErrorCode}). Tablets can still use the address.");
+                Raise(AwcEventKind.Error, $"Discovery unavailable ({ex.SocketErrorCode}). Devices can still use the address.");
             }
         }
         Raise(AwcEventKind.Listening, $"Listening on port {_opt.Port}.");
     }
 
+    /// <summary>
+    /// Lets one browser view the screen with the key in <see cref="BrowserLink"/>. Only while running.
+    /// <paramref name="apkPath"/> is offered for download on the same page if it exists.
+    /// </summary>
+    public void OpenBrowser(string? apkPath = null, int port = Wire.BrowserPort)
+    {
+        lock (_lock)
+        {
+            if (_listener == null || _browser != null) return;
+            _browser = new BrowserServer(_opt.Bind, port, apkPath, Serve);
+            _browserPort = port;
+        }
+    }
+
+    /// <summary>The link to show as a QR code, or null while browsers can't connect. Changes after each use.</summary>
+    public string? BrowserLink(IPAddress address)
+    {
+        lock (_lock) return _browser == null ? null : $"http://{address}:{_browserPort}/#{_browser.Key}";
+    }
+
+    public void CloseBrowser()
+    {
+        lock (_lock) { _browser?.Dispose(); _browser = null; }
+    }
+
     public void Stop()
     {
         _cts?.Cancel();
+        CloseBrowser();
         try { _listener?.Stop(); } catch (SocketException) { }
         try { _udp?.Dispose(); } catch (SocketException) { }
         _listener = null;
         _udp = null;
-        Session? s;
+        Link? s;
         lock (_lock) { s = _active; _active = null; }
         s?.Close();
         Raise(AwcEventKind.Stopped, "Stopped.");
@@ -199,7 +229,6 @@ public sealed class AwcServer : IDisposable
     private void Handle(TcpClient tcp, CancellationToken ct)
     {
         var remote = tcp.Client.RemoteEndPoint;
-        Session? session = null;
         try
         {
             tcp.NoDelay = true;
@@ -218,23 +247,13 @@ public sealed class AwcServer : IDisposable
 
             var client = Handshake(ssl, remote);
             if (client == null) return;
-            if (ct.IsCancellationRequested) return;
 
             ns.ReadTimeout = IdleTimeoutMs;
-            session = new Session(tcp, ssl);
-            Session? previous;
-            lock (_lock) { previous = _active; _active = session; }
-            previous?.Close();            // the newest tablet wins, e.g. after it lost Wi-Fi and came back
-
-            Raise(AwcEventKind.Connected, $"{client.DeviceName} connected.", client.DeviceName);
-            Stream(session, client);
-            Raise(AwcEventKind.Disconnected, $"{client.DeviceName} disconnected.", client.DeviceName);
+            Serve(new TlsLink(tcp, ssl), client);
         }
-        catch (Exception ex) when (ex is IOException or SocketException or AuthenticationException
-                                       or InvalidDataException or ObjectDisposedException or EndOfStreamException)
+        catch (Exception ex) when (IsLinkError(ex))
         {
-            if (session != null) Raise(AwcEventKind.Disconnected, "Tablet disconnected.");
-            else Debug.WriteLine($"AWC: connection from {remote} ended during setup: {ex.Message}");
+            Debug.WriteLine($"AWC: connection from {remote} ended during setup: {ex.Message}");
         }
         catch (Exception ex)
         {
@@ -243,18 +262,43 @@ public sealed class AwcServer : IDisposable
         }
         finally
         {
-            if (session != null)
-            {
-                lock (_lock) { if (_active == session) _active = null; }
-                session.Close();
-            }
-            else
-            {
-                tcp.Dispose();
-            }
+            tcp.Dispose();
         }
     }
 
+    private static bool IsLinkError(Exception ex) => ex is IOException or SocketException or AuthenticationException
+        or InvalidDataException or ObjectDisposedException;
+
+    /// <summary>Streams to a viewer that has proved it may connect, until either side ends it.</summary>
+    private void Serve(Link link, ClientInfo client)
+    {
+        Link? previous;
+        lock (_lock)
+        {
+            if (_listener == null) { link.Close(); return; }     // stopped during the handshake
+            previous = _active;
+            _active = link;
+        }
+        previous?.Close();            // the newest tablet wins, e.g. after it lost Wi-Fi and came back
+        try
+        {
+            Raise(AwcEventKind.Connected, $"{client.DeviceName} connected.", client.DeviceName);
+            Stream(link, client);
+        }
+        catch (Exception ex) when (IsLinkError(ex)) { }
+        catch (Exception ex)
+        {
+            Raise(AwcEventKind.Error, $"Sharing with {client.DeviceName} failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            bool last;
+            lock (_lock) { last = _active == link; if (last) _active = null; }
+            link.Close();
+            // A tablet that was replaced is not news: the new one is already connected.
+            if (last) Raise(AwcEventKind.Disconnected, $"{client.DeviceName} disconnected.", client.DeviceName);
+        }
+    }
 
     private static void Reply(Stream s, bool ok, string? error = null, string? message = null)
     {
@@ -269,10 +313,10 @@ public sealed class AwcServer : IDisposable
         var hello = KvMessage.Parse(Wire.Expect(ssl, MessageType.Hello).Payload);
         if (hello.IntOr("v", 0) != Wire.ProtocolVersion)
         {
-            Reply(ssl, false, "VERSION", "Update AWC on the tablet and the computer to the same version.");
+            Reply(ssl, false, "VERSION", "Update AWC on the device and the computer to the same version.");
             return null;
         }
-        string name = PairingStore.Sanitize(hello.StrOrNull("device") ?? "Tablet");
+        string name = PairingStore.Sanitize(hello.StrOrNull("device") ?? "Device");
         string appVersion = hello.StrOrNull("app") ?? "?";
         ClientScreen? screen = hello.Has("sw")
             ? new ClientScreen(hello.Int("sw"), hello.Int("sh"), hello.IntOr("rot", 0)) : null;
@@ -293,14 +337,14 @@ public sealed class AwcServer : IDisposable
             var device = _store.Find(auth.Str("pid"));
             if (device == null)
             {
-                Reply(ssl, false, "UNKNOWN_DEVICE", "This computer doesn't know this tablet any more. Pair again.");
-                Raise(AwcEventKind.Rejected, $"Unknown tablet from {remote}.");
+                Reply(ssl, false, "UNKNOWN_DEVICE", "This computer doesn't know this device any more. Pair again.");
+                Raise(AwcEventKind.Rejected, $"Unknown device from {remote}.");
                 return null;
             }
             var expected = PairingParty.AuthProof(device.Token, nonce, _id.Fingerprint);
             if (!CryptographicOperations.FixedTimeEquals(expected, auth.Bytes("proof")))
             {
-                Reply(ssl, false, "BAD_PROOF", "The tablet's pairing is not valid. Pair again.");
+                Reply(ssl, false, "BAD_PROOF", "The device's pairing is not valid. Pair again.");
                 Raise(AwcEventKind.Rejected, $"Bad pairing proof from {remote}.");
                 return null;
             }
@@ -317,7 +361,7 @@ public sealed class AwcServer : IDisposable
         // One pairing at a time, so guesses can't run in parallel.
         if (!_pairingGate.Wait(0))
         {
-            Reply(ssl, false, "BUSY", "Another tablet is pairing. Try again in a moment.");
+            Reply(ssl, false, "BUSY", "Another device is pairing. Try again in a moment.");
             return null;
         }
         try
@@ -326,7 +370,7 @@ public sealed class AwcServer : IDisposable
             lock (_lock) code = PairingOpenLocked ? _code : null;
             if (code == null)
             {
-                Reply(ssl, false, "PAIRING_CLOSED", "On the computer, open AWC and click Pair a new tablet.");
+                Reply(ssl, false, "PAIRING_CLOSED", "On the computer, open AWC and click Pair a new device.");
                 return null;
             }
 
@@ -395,10 +439,9 @@ public sealed class AwcServer : IDisposable
 
     // ---------- Streaming ----------
 
-    private void Stream(Session session, ClientInfo client)
+    private void Stream(Link session, ClientInfo client)
     {
         using var video = _provider.Open(client);
-        var ssl = session.Ssl;
 
         var reader = new Thread(() =>
         {
@@ -406,7 +449,7 @@ public sealed class AwcServer : IDisposable
             {
                 while (session.Running)
                 {
-                    var f = Wire.ReadFrame(ssl);
+                    var f = session.Read();
                     if (f == null) break;
                     switch (f.Value.Type)
                     {
@@ -452,32 +495,10 @@ public sealed class AwcServer : IDisposable
                     session.Send(MessageType.VideoConfig, new KvMessage().Set("w", w).Set("h", h)
                         .Set("codec", frame.Codec).ToBytes());
                 }
-                session.Send(MessageType.VideoFrame, frame.Data.AsSpan(0, frame.Length));
+                session.Send(MessageType.VideoFrame, frame.Data.AsMemory(0, frame.Length));
             }
             var spent = clock.Elapsed - t0;
             if (spent < interval) Thread.Sleep(interval - spent);
-        }
-    }
-
-    private sealed class Session
-    {
-        private readonly TcpClient _tcp;
-        private readonly object _writeLock = new();
-        public SslStream Ssl { get; }
-        public volatile bool Running = true;
-
-        public Session(TcpClient tcp, SslStream ssl) { _tcp = tcp; Ssl = ssl; }
-
-        public void Send(MessageType type, ReadOnlySpan<byte> payload)
-        {
-            lock (_writeLock) Wire.WriteFrame(Ssl, type, payload);
-        }
-
-        public void Close()
-        {
-            Running = false;
-            try { Ssl.Dispose(); } catch { }
-            try { _tcp.Dispose(); } catch { }
         }
     }
 }

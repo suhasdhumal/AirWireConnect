@@ -10,7 +10,7 @@
     - installs the AWC virtual display driver and creates its device, switched off until you connect;
     - registers two SYSTEM tasks, "AWC DisplayOn" and "AWC DisplayOff", which only switch that
       device on and off, and which signed-in users may start (so AWC never needs admin again);
-    - allows AWC through Windows Firewall on Private networks only (TCP 7878, UDP 7879).
+    - allows AWC through Windows Firewall on Private networks only (TCP 7878 and 7881, UDP 7879).
   Uninstall: undoes all of that.
   Log: %ProgramData%\AWC\setup.log
 #>
@@ -185,6 +185,10 @@ try {
         -Program $exe -Protocol TCP -LocalPort 7878 -Profile Private -Action Allow | Out-Null
     New-NetFirewallRule -DisplayName 'AWC (AirWireConnect) - tablet discovery' -Group 'AWC (AirWireConnect)' -Direction Inbound `
         -Program $exe -Protocol UDP -LocalPort 7879 -Profile Private -Action Allow | Out-Null
+
+    # Used only while AWC shows its QR code for devices without the app.
+    New-NetFirewallRule -DisplayName 'AWC (AirWireConnect) - browser connection' -Group 'AWC (AirWireConnect)' -Direction Inbound `
+        -Program $exe -Protocol TCP -LocalPort 7881 -RemoteAddress LocalSubnet -Profile Private -Action Allow | Out-Null
 
     if ($reboot) { Write-Warning 'Windows needs a restart to finish installing the AWC screen.' ; exit 3010 }
     Write-Host 'AWC machine setup done.'

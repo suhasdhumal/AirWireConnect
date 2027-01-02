@@ -69,6 +69,7 @@ jobs:
 
   windows:
     name: Windows app, host, driver and installer
+    needs: android            # the installer carries the tablet app
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -87,14 +88,20 @@ jobs:
         shell: pwsh
         run: ./windows/driver/Build-DriverPackage.ps1 -OutDir out/payload/driver
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: AWC-android
+          path: out/apk
+
       - name: Build the installer
         shell: pwsh
         run: |
+          Copy-Item out/apk/AWC-android-debug.apk out/payload/AWC.apk
           Copy-Item out/app/AWC.exe out/payload/
           Copy-Item windows/installer/setup.ps1 out/payload/
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Host }
-          & $iscc /Qp "/DAppVersion=2.0.0" "/DPayload=$PWD\out\payload" windows/installer/AWC.iss
+          & $iscc /Qp "/DAppVersion=2.1.0" "/DPayload=$PWD\out\payload" windows/installer/AWC.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
           Get-ChildItem out/*.exe | Format-Table Name, Length
 

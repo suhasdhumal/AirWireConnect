@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AWC - AirWireConnect</title>
+<style>
+  * { box-sizing: border-box }
+  html, body { margin: 0; height: 100%; background: #0c1126; color: #f5f0e6; font: 18px/1.5 system-ui, sans-serif }
+  #home { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center }
+  h1 { margin: 0; font-size: 34px; line-height: 1.1 } h1 small { display: block; margin-top: 8px; font-size: 17px; font-weight: 400; color: #4cc3dd }
+  button, a.button { min-width: 290px; min-height: 52px; padding: 12px 22px; border-radius: 10px; font: inherit; font-weight: 600; text-decoration: none }
+  button { border: 0; background: #4cc3dd; color: #0c1126 } button:disabled { opacity: .45 }
+  a.button { border: 1px solid #4cc3dd; color: #f5f0e6 }
+  p { margin: 0; max-width: 34em } .note { color: #b8bdd0; font-size: 15px }
+  #stage { display: none; position: fixed; inset: 0; background: #000; touch-action: none }
+  [hidden] { display: none !important }
+  canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; user-select: none; -webkit-user-select: none }
+</style>
+</head>
+<body>
+<div id="home">
+  <h1>AWC<small>AirWireConnect</small></h1>
+  <p id="status">Use this device as a screen for your computer.</p>
+  <button id="go">Start in this browser</button>
+  <a class="button" href="/awc.apk" data-apk="">Get the Android app</a>
+  <p class="note">The app finds your computer by name and encrypts the connection. The browser does not, so use it only on Wi-Fi you trust.</p>
+</div>
+<div id="stage"><canvas id="c"></canvas></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), canvas = $('c'), ctx = canvas.getContext('2d', { alpha: false });
+let key = location.hash.slice(1), ws = null, pointer = null;
+history.replaceState(null, '', location.pathname);          // one-time key: keep it out of history
+if (!key) { $('go').disabled = true; $('status').textContent = 'Scan the QR code in the AWC window on your computer.'; }
+
+$('go').onclick = () => {
+  $('go').disabled = true;
+  $('status').textContent = 'Connecting...';
+  const el = document.documentElement;
+  // Older iPads only have the prefixed call. iPhones may have neither: the page then stays in the browser window.
+  const full = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (full) try { Promise.resolve(full.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch { }
+  ws = new WebSocket('ws://' + location.host + '/ws');
+  ws.binaryType = 'arraybuffer';
+  let ping = 0;
+  ws.onopen = () => {
+    message(0x01, new TextEncoder().encode(key)); key = '';
+    resized();
+    ping = setInterval(() => message(0x50, []), 3000);
+  };
+  let latest = null, drawing = false;
+  const draw = async () => {                                // always the newest frame, never a backlog
+    if (drawing) return;
+    drawing = true;
+    while (latest) {
+      const url = URL.createObjectURL(new Blob([latest], { type: 'image/jpeg' })); latest = null;
+      const img = new Image(); img.src = url;
+      try {
+        await img.decode();
+        if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) { canvas.width = img.naturalWidth; canvas.height = img.naturalHeight; }
+        ctx.drawImage(img, 0, 0);
+      } catch { }
+      URL.revokeObjectURL(url);
+    }
+    drawing = false;
+  };
+  ws.onmessage = e => {
+    if (new Uint8Array(e.data, 0, 1)[0] !== 0x31) return;   // video frames only
+    latest = new Uint8Array(e.data, 1);
+    $('home').style.display = 'none'; $('stage').style.display = 'block';
+    draw();
+  };
+  ws.onclose = e => {
+    clearInterval(ping);
+    $('stage').style.display = 'none'; $('home').style.display = 'flex';
+    $('status').textContent = (e.reason || 'Disconnected.') + ' Scan the QR code on the computer to connect again.';
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+  };
+};
+
+// The same messages as the app (docs/PROTOCOL.md): one type byte, then the payload.
+const message = (type, payload) => { if (ws && ws.readyState === 1) ws.send(new Uint8Array([type, ...payload])); };
+
+const sendScreen = () => {                                  // lets the computer match the screen's shape
+  const d = window.devicePixelRatio || 1, out = [], text = new TextEncoder();
+  const fields = { sw: Math.round(innerWidth * d), sh: Math.round(innerHeight * d), rot: 0 };
+  out.push(0, 3);
+  for (const [k, v] of Object.entries(fields)) {
+    const value = text.encode(String(v));
+    out.push(0, k.length, ...text.encode(k), 0, 0, 0, value.length, ...value);
+  }
+  message(0x41, out);
+};
+// The visible size, not screen.width: iPads report that one for portrait even when turned. Wait for it to settle.
+let settle = 0;
+const resized = () => { clearTimeout(settle); settle = setTimeout(sendScreen, 500); };
+addEventListener('resize', resized);
+
+const send = (e, action) => {
+  const r = canvas.getBoundingClientRect(), b = new DataView(new ArrayBuffer(9));
+  if (!r.width) return;
+  const f = v => Math.min(1, Math.max(0, v));
+  b.setUint8(0, action);
+  b.setFloat32(1, f((e.clientX - r.left) / r.width)); b.setFloat32(5, f((e.clientY - r.top) / r.height));
+  message(0x40, new Uint8Array(b.buffer));
+};
+const stage = $('stage');
+stage.onpointerdown = e => { if (pointer === null) { pointer = e.pointerId; stage.setPointerCapture(pointer); send(e, 0); } };
+stage.onpointermove = e => { if (e.pointerId === pointer) send(e, 1); };
+stage.onpointerup = stage.onpointercancel = e => { if (e.pointerId === pointer) { pointer = null; send(e, 2); } };
+stage.oncontextmenu = e => e.preventDefault();
+</script>
+</body>
+</html>

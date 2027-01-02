@@ -30,10 +30,23 @@ if (code != null)
 }
 Console.WriteLine($"READY {port} {identity.HostId} {server.PairingCode}");
 Console.Out.Flush();
+IReadOnlyList<NearbyTablet> nearby = [];
 // Runs until stdin closes, so a test can stop it by closing the pipe.
 while (Console.In.ReadLine() is { } line)
 {
     if (line == "pair") { server.OpenPairing(TimeSpan.FromMinutes(10)); if (code != null) SetCode(server, code); Console.WriteLine($"CODE {server.PairingCode}"); }
+    if (line == "find")
+    {
+        nearby = TabletFinder.Find(identity.HostId, 1000, [IPAddress.Loopback]);
+        foreach (var t in nearby) Console.WriteLine($"FOUND {t.Name} known={t.KnowsUs}");
+        Console.WriteLine($"FOUND_END {nearby.Count}");
+    }
+    if (line == "invite") TabletFinder.Invite(nearby[0], identity.HostId, "TestHost", port);
+    if (line == "browser")
+    {
+        server.OpenBrowser(Environment.GetEnvironmentVariable("AWC_TEST_APK"), port + 1000);
+        Console.WriteLine($"BROWSER {server.BrowserLink(IPAddress.Loopback)}");
+    }
     if (line == "forget") { store.ForgetAll(); Console.WriteLine("FORGOT"); }
     Console.Out.Flush();
 }

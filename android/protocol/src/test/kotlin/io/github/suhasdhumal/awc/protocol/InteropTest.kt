@@ -120,4 +120,49 @@ class InteropTest {
         assertTrue(forgotten.closed.await(20, TimeUnit.SECONDS))
         assertEquals("UNKNOWN_DEVICE", forgotten.error?.code)
     }
+
+    @Test
+    fun computerFindsTabletByNameAndInvitesIt() {
+        val invites = LinkedBlockingQueue<FoundHost>()
+        var knows = false
+        val beacon = TabletBeacon("Test tablet", { knows }, invites::add)
+        assertTrue(beacon.start())
+        try {
+            stdin.write("find\n"); stdin.flush()
+            assertEquals("FOUND Test tablet known=False", waitFor("FOUND"))
+            waitFor("FOUND_END 1")
+            knows = true
+            stdin.write("find\n"); stdin.flush()
+            assertEquals("FOUND Test tablet known=True", waitFor("FOUND"))
+
+            stdin.write("invite\n"); stdin.flush()
+            val host = invites.poll(5, TimeUnit.SECONDS)
+            assertNotNull("no invitation", host)
+            assertEquals(port, host!!.port)
+            assertEquals("TestHost", host.name)
+            assertEquals("the same invitation arrived twice", null, invites.poll(1, TimeUnit.SECONDS))
+
+            // The invitation leads into the normal, authenticated connection.
+            val r = Recorder()
+            val c = AwcClient(host.address, host.port, "Test tablet", "test", ScreenInfo(2000, 1200, 0), code, { null }, r)
+            c.start()
+            assertTrue(r.frames.await(30, TimeUnit.SECONDS))
+            c.stop()
+        } finally {
+            beacon.stop()
+        }
+        stdin.write("find\n"); stdin.flush()
+        waitFor("FOUND_END 0")
+    }
+
+    @Test
+    fun staysConnectedPastSeveralPings() {
+        val r = Recorder()
+        val c = client(code, emptyList(), r)
+        c.start()
+        assertTrue(r.frames.await(20, TimeUnit.SECONDS))
+        val closed = r.closed.await(7, TimeUnit.SECONDS)
+        assertEquals("closed: ${r.error?.code} ${r.error?.message}", false, closed)
+        c.stop()
+    }
 }
