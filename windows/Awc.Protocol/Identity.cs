@@ -124,6 +124,6 @@ public sealed class PairingStore
     internal static string Sanitize(string name)
     {
         var s = new string(name.Where(c => !char.IsControl(c)).Take(40).ToArray()).Trim();
-        return s.Length == 0 ? "Tablet" : s;
+        return s.Length == 0 ? "Device" : s;
     }
 }

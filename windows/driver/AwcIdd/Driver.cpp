@@ -18,13 +18,21 @@ static const UINT kRefreshHz = 60;
 
 struct Mode { UINT width; UINT height; };
 
-// The first mode is the preferred one. Portrait modes let the screen stand up without rotating
-// the desktop, which keeps frames upright for the shared-memory reader.
+// The first mode is the preferred one. Together they cover the usual tablet and phone shapes: 5:3, 16:10,
+// 16:9, 7:5, 3:2, 4:3, 23:16 and 20:9. AWC picks the closest one for each device. Portrait modes let the
+// screen stand up without rotating the desktop, which keeps frames upright for the shared-memory reader.
+// No mode may have more than kMaxPixels pixels.
 static const Mode kModes[] = {
     { 2000, 1200 }, { 2560, 1600 }, { 1920, 1200 }, { 1920, 1080 },
     { 1680, 1050 }, { 1600,  960 }, { 1440,  900 }, { 1280,  800 },
+    { 2560, 1440 }, { 1280,  720 }, { 2240, 1600 }, { 2160, 1440 },
+    { 1920, 1280 }, { 2360, 1640 }, { 2048, 1536 }, { 1600, 1200 },
+    { 1024,  768 }, { 2400, 1080 }, { 1600,  720 },
     { 1200, 2000 }, { 1600, 2560 }, { 1200, 1920 }, { 1080, 1920 },
     { 1050, 1680 }, {  960, 1600 }, {  900, 1440 }, {  800, 1280 },
+    { 1440, 2560 }, {  720, 1280 }, { 1600, 2240 }, { 1440, 2160 },
+    { 1280, 1920 }, { 1640, 2360 }, { 1536, 2048 }, { 1200, 1600 },
+    {  768, 1024 }, { 1080, 2400 }, {  720, 1600 },
 };
 static const UINT kModeCount = ARRAYSIZE(kModes);
 static const UINT kMaxPixels = 2560 * 1600;          // largest mode, either way round

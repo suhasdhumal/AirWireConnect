@@ -8,7 +8,7 @@ ClassGuid={4D36E968-E325-11CE-BFC1-08002BE10318}
 ClassVer=2.0
 Provider=%ManufacturerName%
 CatalogFile=AwcIdd.cat
-DriverVer=12/30/2026,2.0.0.0
+DriverVer=01/02/2027,2.1.0.0
 PnpLockdown=1
 
 [Manufacturer]

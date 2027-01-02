@@ -6,15 +6,15 @@
     <string name="your_computer">your computer</string>
     <string name="disconnect">Disconnect</string>
     <string name="options">More options</string>
-    <string name="status_idle">Tap Connect. AWC finds your computer over USB or Wi-Fi.</string>
+    <string name="status_idle">Open AWC on the computer and pick “%1$s” there, or tap Connect.</string>
     <string name="status_searching">Looking for your computer…</string>
     <string name="status_connecting">Connecting to %1$s…</string>
     <string name="status_reconnecting">Connection dropped. Reconnecting…</string>
-    <string name="status_not_found">No computer found. On the computer, open AWC and click Connect. Both devices need the same Wi-Fi, or a USB cable.</string>
+    <string name="status_not_found">No computer found. On the computer, open AWC and click Connect. Both devices need the same Wi-Fi, or a USB cable. In Windows, that Wi-Fi must be set to Private.</string>
     <string name="status_ended">Disconnected.</string>
     <string name="pair_title">Pair with %1$s</string>
     <string name="pair_message">Enter the 6-digit code shown in AWC on the computer.</string>
-    <string name="pair_closed">On the computer, open AWC and click Pair a new tablet, then enter the code it shows.</string>
+    <string name="pair_closed">On the computer, open AWC and click Pair a new device, then enter the code it shows.</string>
     <string name="pair_button">Pair</string>
     <string name="cancel">Cancel</string>
     <string name="menu_address">Connect to an address…</string>
@@ -26,5 +26,5 @@
     <string name="choose_computer">Choose your computer</string>
     <string name="forgot">Paired computers removed. You\'ll enter a code next time.</string>
     <string name="back_again">Press back again to disconnect</string>
-    <string name="about_text">AWC (AirWireConnect™) %1$s\nUses your tablet as an extra screen for your computer.\nOpen source under the Apache License 2.0.\nhttps://github.com/suhasdhumal/AirWireConnect</string>
+    <string name="about_text">AWC (AirWireConnect™) %1$s\nUses this device as an extra screen for your computer.\nOpen source under the Apache License 2.0.\nhttps://github.com/suhasdhumal/AirWireConnect</string>
 </resources>

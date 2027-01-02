@@ -1,9 +1,9 @@
 ; Inno Setup 6 script for the AWC (AirWireConnect) Windows installer.
-; Built by .github/workflows/ci.yml:  ISCC /DAppVersion=2.0.0 /DPayload=<staging dir> AWC.iss
-; The staging dir holds AWC.exe (self-contained), driver\AwcIdd.{dll,inf,cat,cer} and setup.ps1.
+; Built by .github/workflows/ci.yml:  ISCC /DAppVersion=2.1.0 /DPayload=<staging dir> AWC.iss
+; The staging dir holds AWC.exe (self-contained), AWC.apk (the Android app AWC offers to devices), driver\AwcIdd.{dll,inf,cat,cer} and setup.ps1.
 
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.1.0"
 #endif
 #ifndef Payload
   #define Payload "..\..\out\payload"
@@ -41,11 +41,12 @@ Name: "startup"; Description: "Start AWC in the tray when I sign in"; GroupDescr
 
 [Files]
 Source: "{#Payload}\AWC.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Payload}\AWC.apk"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Payload}\setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\driver\*"; DestDir: "{app}\driver"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\AWC"; Filename: "{app}\AWC.exe"; Comment: "Use your tablet as an extra screen"
+Name: "{autoprograms}\AWC"; Filename: "{app}\AWC.exe"; Comment: "Use a tablet or phone as an extra screen"
 Name: "{commonstartup}\AWC"; Filename: "{app}\AWC.exe"; Parameters: "/tray"; Tasks: startup
 
 [Run]

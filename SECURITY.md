@@ -20,7 +20,8 @@ Only the latest release gets security fixes.
 Protected:
 
 - **Nothing listens until you click Connect** on the computer. Disconnect, or exiting AWC, closes
-  the listener and switches the AWC screen off.
+  the listener and switches the AWC screen off. While its window is open, AWC broadcasts a question
+  to find tablets by name and reads the answers, but accepts no connections.
 - **Pairing.** A tablet must be paired once with the 6-digit code the computer shows. Pairing uses
   J-PAKE (RFC 8236): the code is never sent, and someone watching the network, or pretending to
   be the computer, can't work it out offline. Each code allows 3 wrong tries, then changes; pairing
@@ -32,13 +33,23 @@ Protected:
 - **Secrets at rest.** On Windows the computer's key and the paired tablets are encrypted for the
   signed-in user with DPAPI. On Android the pairing secret is encrypted with a key held in the
   Android Keystore and is excluded from backups.
-- **Firewall.** The installer allows AWC in only on *Private* networks (TCP 7878, UDP 7879).
+- **Firewall.** The installer allows AWC in only on *Private* networks (TCP 7878, UDP 7879, and TCP 7881
+  from the local subnet only).
 
 Not protected, or limits to know:
 
 - **Anyone signed in to the same Windows PC** can read the AWC screen's frames from the driver's
   shared memory while it is switched on, and can start the two "AWC Display" tasks that switch
   the AWC screen on and off.
+- **The browser mode is not encrypted.** Browsers accept HTTPS only with a certificate from a public
+  authority, which a home computer can't have. Someone on the same network who can read or change its
+  traffic can see the screen and send clicks. It is off until you show the QR code, each code admits
+  one browser once, and no new browser can join after the QR window closes. Use the app on networks
+  you don't trust.
+- **The app offered in browser mode** is downloaded over the same unencrypted connection. Android checks
+  only that it is signed, not by whom, on first install. Install over USB if that matters to you.
+- **Invitations are unauthenticated.** While the tablet app is on screen, a device on the network can see
+  the tablet's name and make it ask for a pairing code. Without the right code nothing connects.
 - **Discovery is unauthenticated.** Any device on the network can see that a computer runs AWC
   (its name and a short id) while AWC is connected. It can't connect without pairing.
 - **A paired tablet has the mouse.** Treat pairing a tablet like plugging in a mouse.

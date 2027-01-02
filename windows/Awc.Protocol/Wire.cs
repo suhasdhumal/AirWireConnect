@@ -31,7 +31,9 @@ public static class Wire
 {
     public const int ProtocolVersion = 2;
     public const int DefaultPort = 7878;
-    public const int DiscoveryPort = 7879;
+    public const int DiscoveryPort = 7879;      // UDP on the computer: tablets looking for computers
+    public const int TabletPort = 7880;         // UDP on the tablet: computers looking for tablets
+    public const int BrowserPort = 7881;        // TCP on the computer: the page behind the QR code
 
     public const int MaxControlLength = 64 * 1024;
     public const int MaxVideoLength = 16 * 1024 * 1024;
@@ -42,7 +44,7 @@ public static class Wire
         header[0] = (byte)type;
         BinaryPrimitives.WriteUInt32BigEndian(header[1..], (uint)payload.Length);
         s.Write(header);
-        s.Write(payload);
+        if (payload.Length > 0) s.Write(payload);      // an empty write would still cost a TLS record
         s.Flush();
     }
 

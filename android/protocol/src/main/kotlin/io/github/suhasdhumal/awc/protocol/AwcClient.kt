@@ -335,3 +335,70 @@ object Discovery {
         Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), timeoutMs); true }
     } catch (_: Exception) { false }
 }
+
+/**
+ * Lets computers see this tablet by name while the app is open, and ask it to connect.
+ *
+ * Answers a computer's broadcast on UDP [Wire.TABLET_PORT] with the tablet's name. An invitation is only
+ * a hint where to connect: the sender's address is used, and everything that matters (pinned certificate
+ * or pairing code) is checked in the TLS connection that follows.
+ */
+class TabletBeacon(
+    private val tabletName: String,
+    private val isPaired: (hostId: String) -> Boolean,
+    private val onInvite: (FoundHost) -> Unit,
+    private val port: Int = Wire.TABLET_PORT,
+) {
+    @Volatile private var socket: java.net.DatagramSocket? = null
+
+    /** Starts answering. Returns false if the port is taken, in which case computers just don't list this tablet. */
+    fun start(): Boolean {
+        if (socket != null) return true
+        val s = try {
+            java.net.DatagramSocket(null).also { it.reuseAddress = true; it.bind(InetSocketAddress(port)) }
+        } catch (_: Exception) { return false }
+        socket = s
+        thread(isDaemon = true, name = "awc-beacon") { run(s) }
+        return true
+    }
+
+    fun stop() {
+        socket?.close()
+        socket = null
+    }
+
+    private fun run(s: java.net.DatagramSocket) {
+        val buf = ByteArray(513)
+        var lastInvite = ByteArray(0)
+        while (!s.isClosed) {
+            val pkt = java.net.DatagramPacket(buf, buf.size)
+            try {
+                s.receive(pkt)
+                if (pkt.length > 512) continue
+                val m = KvMessage.parse(buf.copyOf(pkt.length))
+                if (m.int("v") != Wire.PROTOCOL_VERSION) continue
+                val nonce = m.bytes("nonce")
+                val hostId = m.str("host") ?: continue
+                if (nonce.size != 16) continue
+                when (m.str("q")) {
+                    "awc-tablet" -> {
+                        val reply = KvMessage().set("awc", Wire.PROTOCOL_VERSION).set("tablet", tabletName.take(40))
+                            .set("paired", isPaired(hostId)).set("nonce", nonce).toBytes()
+                        s.send(java.net.DatagramPacket(reply, reply.size, pkt.socketAddress))
+                    }
+                    "awc-connect" -> {
+                        if (nonce.contentEquals(lastInvite)) continue       // sent more than once in case one is lost
+                        lastInvite = nonce
+                        val hostPort = m.int("port", Wire.DEFAULT_PORT)
+                        if (hostPort !in 1..65535) continue
+                        onInvite(FoundHost(pkt.address.hostAddress ?: continue, hostPort, hostId,
+                            (m.str("name") ?: "Computer").take(40), pairingOpen = false))
+                    }
+                }
+            } catch (_: Exception) {
+                // Closed, or not one of our messages.
+                if (!s.isClosed) try { Thread.sleep(20) } catch (_: InterruptedException) { }
+            }
+        }
+    }
+}

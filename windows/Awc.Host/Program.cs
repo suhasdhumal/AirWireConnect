@@ -58,7 +58,7 @@ var store = new PairingStore(AppPaths.PairingsFile, protector);
 if (forget)
 {
     store.ForgetAll();
-    Console.WriteLine("Forgot all paired tablets.");
+    Console.WriteLine("Forgot all paired devices.");
     return 0;
 }
 
@@ -69,7 +69,7 @@ host.Start();
 if (pair || store.Devices.Count == 0)
 {
     host.OpenPairing(TimeSpan.FromMinutes(5));
-    Console.WriteLine($"Pairing code: {host.PairingCode}  (enter it on the tablet within 5 minutes)");
+    Console.WriteLine($"Pairing code: {host.PairingCode}  (enter it on the device within 5 minutes)");
 }
 Console.WriteLine($"AWC host {identity.HostId} ready on port {server.Port}. Ctrl+C to stop.");
 

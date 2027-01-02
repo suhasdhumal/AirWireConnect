@@ -45,31 +45,22 @@ public sealed record Display(string DeviceName, string Adapter, Rectangle Bounds
     }
 
     /// <summary>
-    /// Sets the AWC screen to the driver mode that best matches the tablet: same orientation, closest
-    /// shape, then the most pixels. The driver offers portrait modes too, so no rotation is needed and
+    /// Sets the AWC screen to the driver mode that best matches the device: same orientation, closest
+    /// shape, then the closest pixel count. The driver offers portrait modes too, so no rotation is needed and
     /// the fast shared-memory capture keeps working. Returns null on success, else a message.
     /// </summary>
     public string? MatchTablet(ClientScreen tablet)
     {
         if (tablet.Width <= 0 || tablet.Height <= 0) return null;
-        bool portrait = tablet.IsPortrait;
-        double aspect = (double)tablet.Width / tablet.Height;
-        long tabletPixels = (long)tablet.Width * tablet.Height;
-
-        int bestW = 0, bestH = 0;
-        double bestScore = double.MaxValue;
+        var modes = new List<(int, int)>();
         for (int i = 0; i < 1000; i++)
         {
             var m = NewDevMode();
             if (!EnumDisplaySettingsW(DeviceName, i, ref m)) break;
-            int w = m.dmPelsWidth, h = m.dmPelsHeight;
-            if (w <= 0 || h <= 0 || (h > w) != portrait) continue;
-            long px = (long)w * h;
-            // Shape matters most; then prefer the largest mode not bigger than the tablet.
-            double score = Math.Abs((double)w / h - aspect) * 1e6 + (px > tabletPixels ? 1e5 : 0) - px / 1e3;
-            if (score < bestScore) { bestScore = score; bestW = w; bestH = h; }
+            modes.Add((m.dmPelsWidth, m.dmPelsHeight));
         }
-        if (bestW == 0) return portrait ? "The AWC screen has no portrait mode. Update the AWC driver." : null;
+        if (ScreenShape.Pick(modes, tablet) is not var (bestW, bestH))
+            return tablet.IsPortrait ? "The AWC screen has no portrait mode. Update the AWC driver." : null;
 
         var cur = NewDevMode();
         if (!EnumDisplaySettingsW(DeviceName, EnumCurrentSettings, ref cur)) return "Couldn't read the AWC screen settings.";
